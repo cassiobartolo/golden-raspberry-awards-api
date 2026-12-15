@@ -25,8 +25,7 @@ class AppServiceProvider extends ServiceProvider
         if (! $this->app->runningInConsole() && ! Schema::hasTable('movies')) {
             Artisan::call('migrate', ['--force' => true]);
 
-            $this->app->make(MovieCsvImporter::class)
-                ->import(database_path('data/Movielist.csv'));
+            $this->app->make(MovieCsvImporter::class)->importFromConfig();
         }
     }
 }

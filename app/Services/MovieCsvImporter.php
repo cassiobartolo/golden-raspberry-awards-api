@@ -14,6 +14,25 @@ class MovieCsvImporter
     private const ESCAPE = '';
 
     /**
+     * Caminho do CSV definido em MOVIES_CSV_PATH.
+     * Aceita caminho absoluto ou relativo à raiz do projeto.
+     */
+    public function csvPath(): string
+    {
+        $path = config('movies.csv_path');
+
+        $absoluto = str_starts_with($path, '/')
+            || preg_match('/^[A-Za-z]:[\/\\\\]/', $path) === 1;
+
+        return $absoluto ? $path : base_path($path);
+    }
+
+    public function importFromConfig(): int
+    {
+        return $this->import($this->csvPath());
+    }
+
+    /**
      * Importa o CSV de filmes e retorna a quantidade de filmes gravados.
      */
     public function import(string $path): int
