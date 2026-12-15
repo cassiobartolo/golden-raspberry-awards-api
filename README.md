@@ -1,58 +1,88 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Golden Raspberry Awards API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API RESTful que lê a lista de indicados e vencedores da categoria **Pior Filme** do Golden Raspberry Awards e informa o produtor com o **maior** e o com o **menor** intervalo entre dois prêmios consecutivos.
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.3 ou superior (extensões `pdo_sqlite`, `mbstring`, `openssl`, `ctype`, `json`, `tokenizer`, `xml`)
+- Composer
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Não é necessário instalar banco de dados.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalação
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/cassiobartolo/golden-raspberry-awards-api.git
+cd golden-raspberry-awards-api
+composer install
+cp .env.example .env        # no Windows (PowerShell): Copy-Item .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Executando a aplicação
 
-## Contributing
+```bash
+php artisan serve
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+A API fica disponível em `http://127.0.0.1:8000`.
 
-## Code of Conduct
+Ao iniciar, a aplicação cria as tabelas e importa o arquivo CSV para um banco **SQLite em memória**.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Endpoint
 
-## Security Vulnerabilities
+`GET /api/producers/awards-intervals`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+curl http://127.0.0.1:8000/api/producers/awards-intervals
+```
 
-## License
+Resposta (`200 OK`) com o arquivo CSV fornecido:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```json
+{
+  "min": [
+    { "producer": "Joel Silver", "interval": 1, "previousWin": 1990, "followingWin": 1991 }
+  ],
+  "max": [
+    { "producer": "Matthew Vaughn", "interval": 13, "previousWin": 2002, "followingWin": 2015 }
+  ]
+}
+```
+
+- `min`: produtor(es) com o menor intervalo entre dois prêmios consecutivos.
+- `max`: produtor(es) com o maior intervalo.
+- Em caso de empate, todos os empatados são listados.
+- Sem produtores com dois ou mais prêmios, `min` e `max` retornam vazios.
+
+Outros métodos HTTP nessa rota retornam `405 Method Not Allowed`, e rotas inexistentes retornam `404`, sempre em JSON.
+
+## Testes de integração
+
+```bash
+php artisan test
+```
+
+Os testes sobem a aplicação, importam o CSV, chamam o endpoint e comparam a resposta com o resultado calculado diretamente do arquivo. Também verificam a quantidade de registros importados e o retorno `405`.
+
+## Conjunto de dados (CSV)
+
+Por padrão, a aplicação e os testes leem `database/data/Movielist.csv`.
+
+Para usar outro arquivo, defina no `.env`:
+
+```
+MOVIES_CSV_PATH=caminho/do/arquivo.csv
+```
+
+- O caminho pode ser relativo à raiz do projeto ou absoluto.
+- O arquivo deve ter cabeçalho, separador `;` e as colunas `year;title;studios;producers;winner`.
+- Após alterar, reinicie o `php artisan serve`.
+- Também é possível simplesmente substituir o arquivo padrão.
+
+## Decisões técnicas
+
+- **Banco em memória:** SQLite `:memory:`, conforme o requisito. Em produção eu usaria MySQL ou PostgreSQL. A troca é só configuração, pois o acesso a dados passa pelo Eloquent.
+- **Carga a cada inicialização:** o servidor embutido do PHP cria um processo por requisição, e o banco em memória não sobrevive a ele. Por isso a importação roda quando a aplicação sobe (`AppServiceProvider`). Com 206 registros o custo é irrelevante.
+- **Modelagem:** relação N:N entre filmes e produtores (`movies`, `producers`, `movie_producer`), pois o cálculo é feito por produtor.
+- **Camadas:** `MovieCsvImporter` (carga), `AwardIntervalService` (regra de negócio), controller de ação única (HTTP) e `ProducerNameHelper` (separação dos nomes).
